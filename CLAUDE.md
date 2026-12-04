@@ -60,4 +60,4 @@ flags repeats (same browser ID, invite token or panel ID on the same test). It n
   in the background (Screened out ticked, only qualifying answers), the browser is marked done,
   and they're left out of Results except the Who took part recruitment funnel.
 - Every answer is saved in Screener JSON with its section and type. Results uses it for the
-  Compare groups (tasks x answers) and Who took part tabs, the filter, and both CSV exports.
+  Survey Demographics (tasks x answers) and Who took part tabs, the filter, and both CSV exports.
