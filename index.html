@@ -187,7 +187,7 @@ tr:last-child td{border-bottom:none;}
 /* results sub-tabs */
 .subtabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:4px;border-radius:10px;margin:14px 0 16px;width:fit-content;max-width:100%;}
 
-/* Survey Demographics (tasks x answers) */
+/* Audience Pre-Survey Trends (tasks x answers) */
 .cmp-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);}
 .cmp-tbl{min-width:560px;}
 .cmp-tbl th,.cmp-tbl td{border-bottom:1px solid var(--border);}
@@ -206,9 +206,12 @@ select{max-width:100%;min-width:0;}
 .row > label{min-width:0;}
 .cmp-everyone{border-right:2px solid var(--border);}
 .cmp-all th,.cmp-all td{border-bottom:2px solid var(--border);}
-.cmp-callout ul{margin:0;padding-left:0;list-style:none;}
-.cmp-callout li{margin-bottom:10px;font-size:.9rem;color:var(--ink);}
-.cmp-callout li:last-child{margin-bottom:0;}
+/* view toggle inside Survey Pre-Test Questions */
+.view-toggle{display:inline-flex;border:1px solid var(--control-border);border-radius:10px;overflow:hidden;margin:0 0 16px;max-width:100%;flex-wrap:wrap;}
+.view-toggle button{border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:.88rem;font-weight:600;padding:10px 16px;min-height:44px;cursor:pointer;}
+.view-toggle button + button{border-left:1px solid var(--control-border);}
+.view-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);}
+.view-toggle button:hover:not([aria-pressed="true"]){background:var(--accent-soft);}
 .cmp-task{display:block;color:var(--ink-dim);font-size:.78rem;margin-left:1.3em;}
 
 /* Who took part */
@@ -1597,7 +1600,7 @@ function answersOf(screener, qid){
 function questionLabel(q, i){ return (i != null ? (i + 1) + '. ' : '') + q.text; }
 function sessionCount(rows){ var s = {}; rows.forEach(function(r){ s[r.session_id] = 1; }); return Object.keys(s).length; }
 
-/* ---- Survey Demographics: tasks x answers, one measure at a time ---- */
+/* ---- Audience Pre-Survey Trends: tasks x answers, one measure at a time ---- */
 var compareState = { q: '', measure: 'success' };
 var MEASURES = {
   success: { label: 'Success rate', unit: '%', higherIsBetter: true },
@@ -1649,22 +1652,6 @@ function compareHtml(rows, tasks){
       return cell;
     });
   });
-  // Biggest differences from everyone, among groups with enough people
-  var notable = [];
-  if(m !== 'people'){
-    lines.forEach(function(line, li){
-      if(line.all) return;
-      groups.forEach(function(g, gi){
-        if(g.everyone || g.muted) return;
-        var c = grid[li][gi], base = grid[li][0];
-        if(c.v == null || base.v == null || c.n < LOW_N) return;
-        var d = Math.round((c.v - base.v) * 10) / 10;
-        var threshold = m === 'time' ? Math.max(5, base.v * 0.3) : 15;
-        if(Math.abs(d) >= threshold) notable.push({ line: line, group: g, c: c, base: base, d: d });
-      });
-    });
-    notable.sort(function(a, b){ return Math.abs(b.d) - Math.abs(a.d); });
-  }
   var people = groups.map(function(g){ return sessionCount(g.rows); });
   var picker =
     '<div class="row" style="gap:12px;align-items:flex-end;margin-bottom:14px">' +
@@ -1677,22 +1664,6 @@ function compareHtml(rows, tasks){
           return '<option value="' + k + '"' + (k === m ? ' selected' : '') + '>' + esc(MEASURES[k].label) + '</option>';
         }).join('') + '</select></label>' +
     '</div>';
-  var callout = '';
-  if(m !== 'people'){
-    var top = notable.slice(0, 4);
-    callout = '<div class="card cmp-callout" style="margin-bottom:16px">' +
-      '<span class="eyebrow">Biggest differences</span>' +
-      (top.length ? '<ul>' + top.map(function(x){
-        var better = MEASURES[m].higherIsBetter ? x.d > 0 : x.d < 0;
-        var amount = m === 'time' ? Math.abs(x.d) + 's ' + (x.d > 0 ? 'slower' : 'faster') : Math.abs(x.d) + ' points ' + (x.d > 0 ? 'higher' : 'lower');
-        return '<li><span class="cmp-arrow" style="color:' + (better ? 'var(--success)' : 'var(--danger)') + '" aria-hidden="true">' + (x.d > 0 ? '▲' : '▼') + '</span> ' +
-          '<strong>' + esc(x.group.label) + '</strong> on <strong>' + esc(x.line.label) + '</strong>: ' + amount +
-          ' than everyone (' + fmtMeasure(x.c.v, m) + ' vs ' + fmtMeasure(x.base.v, m) + ', ' + plural(x.c.n, 'person', 'people') + ')' +
-          '<span class="cmp-task">' + esc(x.line.text) + '</span></li>';
-      }).join('') + '</ul>'
-      : '<p style="margin:0">No group with ' + LOW_N + ' or more people differs much from everyone on ' + esc(MEASURES[m].label.toLowerCase()) + '. That can simply mean the sample is still small.</p>') +
-    '</div>';
-  }
   var table =
     '<div class="tbl-wrap cmp-wrap"><table class="cmp-tbl">' +
       '<caption class="sr-only">' + esc(MEASURES[m].label) + ' for each task, split by answer to: ' + esc(q.text) + '</caption>' +
@@ -1714,8 +1685,20 @@ function compareHtml(rows, tasks){
     '</table></div>' +
     '<p class="hint" style="margin-top:10px">n = task answers in that cell. ' + (m !== 'people' ? '* fewer than ' + LOW_N + ' answers: treat as a hint, not a finding. ' : '') +
       (q.type === 'any' ? 'This question allowed several answers, so one person can count in more than one column. ' : '') +
-      'Click "Who took part" to see how many people gave each answer.</p>';
-  return picker + callout + table;
+      'Switch to Who took part to see how many people gave each answer.</p>';
+  return picker + table;
+}
+
+/* ---- Survey Pre-Test Questions: one tab, two views ----
+   Who took part: recruitment funnel and answer counts.
+   Audience Pre-Survey Trends: every task's results split by any answer. */
+var preTestView = 'who'; // 'who' | 'trends'
+function preTestHtml(rows, filtered, tasks){
+  var toggle = '<div class="view-toggle" role="group" aria-label="Show">' +
+    '<button type="button" data-pretest-view="who" aria-pressed="' + (preTestView === 'who') + '">Who took part</button>' +
+    '<button type="button" data-pretest-view="trends" aria-pressed="' + (preTestView === 'trends') + '">Audience Pre-Survey Trends</button>' +
+  '</div>';
+  return toggle + (preTestView === 'trends' ? compareHtml(rows, tasks) : whoHtml(rows, filtered));
 }
 
 /* ---- Who took part: recruitment funnel + answer counts for every question ---- */
@@ -1760,7 +1743,7 @@ function whoHtml(rows, filtered){
     var sec = questionSection(q);
     var head = '<div class="task-card-head"><div><div class="task-title">' + esc(q.text) + '</div><div class="task-meta">' + esc(SECTION_LABEL[sec]) +
       (q.type === 'any' ? ' · pick any' : q.type === 'text' ? ' · short answer' : ' · pick one') + '</div></div>' +
-      (groupableQuestions().indexOf(q) !== -1 ? '<button type="button" class="btn btn-sm" data-compare-by="' + esc(q.id) + '">See in Survey Demographics</button>' : '') + '</div>';
+      (groupableQuestions().indexOf(q) !== -1 ? '<button type="button" class="btn btn-sm" data-compare-by="' + esc(q.id) + '">See trends</button>' : '') + '</div>';
     if(q.type === 'text'){
       var texts = [];
       people.forEach(function(scr){ (answersOf(scr, q.id) || []).forEach(function(a){ if(a) texts.push(a); }); });
@@ -1895,7 +1878,7 @@ function screenerFilterHtml(){
   '</div>';
 }
 
-var resultsSubView = 'sessions'; // 'sessions' | 'breakdown' | 'compare' | 'who' | 'journeys' | 'clickpaths' — not persisted, resets on reload
+var resultsSubView = 'sessions'; // 'sessions' | 'breakdown' | 'who' (Survey Pre-Test Questions) | 'journeys' | 'clickpaths' — not persisted, resets on reload
 
 function renderResultsBody(body, allRows){
   var s = STATE.study;
@@ -1906,8 +1889,7 @@ function renderResultsBody(body, allRows){
     '<div class="subtabs">' +
       '<button class="subtab'+(resultsSubView==='sessions'?' active':'')+'" data-view="sessions">Sessions</button>' +
       '<button class="subtab'+(resultsSubView==='breakdown'?' active':'')+'" data-view="breakdown">Per-task breakdown</button>' +
-      '<button class="subtab'+(resultsSubView==='compare'?' active':'')+'" data-view="compare">Survey Demographics</button>' +
-      '<button class="subtab'+(resultsSubView==='who'?' active':'')+'" data-view="who">Who took part</button>' +
+      '<button class="subtab'+(resultsSubView==='who'?' active':'')+'" data-view="who">Survey Pre-Test Questions</button>' +
       '<button class="subtab'+(resultsSubView==='journeys'?' active':'')+'" data-view="journeys">User journeys</button>' +
       '<button class="subtab'+(resultsSubView==='clickpaths'?' active':'')+'" data-view="clickpaths">Click paths</button>' +
     '</div>';
@@ -1915,13 +1897,11 @@ function renderResultsBody(body, allRows){
   var mainContentHtml;
   var filtered = !!(screenerFilter.q && screenerFilter.a);
   if(resultsSubView === 'who'){
-    mainContentHtml = whoHtml(rows, filtered);
+    mainContentHtml = preTestHtml(rows, filtered, s.tasks);
   } else if(rows.length === 0){
     mainContentHtml = '<div class="card"><p style="margin:0">No submissions yet. Share the participant link (button above) — results appear here automatically as people finish.</p></div>';
   } else if(resultsSubView === 'sessions'){
     mainContentHtml = sessionsHtml(rows, s.tasks);
-  } else if(resultsSubView === 'compare'){
-    mainContentHtml = compareHtml(rows, s.tasks);
   } else if(resultsSubView === 'journeys'){
     mainContentHtml = journeysHtml(rows, s.tasks);
   } else if(resultsSubView === 'clickpaths'){
@@ -1960,7 +1940,10 @@ function renderResultsBody(body, allRows){
   if(cmpQ) cmpQ.onchange = function(){ compareState.q = cmpQ.value; renderResultsBody(body, allRows); var el = document.getElementById('cmp-q'); if(el) el.focus(); };
   if(cmpM) cmpM.onchange = function(){ compareState.measure = cmpM.value; renderResultsBody(body, allRows); var el = document.getElementById('cmp-m'); if(el) el.focus(); };
   body.querySelectorAll('[data-compare-by]').forEach(function(b){
-    b.onclick = function(){ compareState.q = b.getAttribute('data-compare-by'); resultsSubView = 'compare'; renderResultsBody(body, allRows); var el = document.getElementById('cmp-q'); if(el) el.focus(); };
+    b.onclick = function(){ compareState.q = b.getAttribute('data-compare-by'); preTestView = 'trends'; renderResultsBody(body, allRows); var el = document.getElementById('cmp-q'); if(el) el.focus(); };
+  });
+  body.querySelectorAll('[data-pretest-view]').forEach(function(b){
+    b.onclick = function(){ var v = b.getAttribute('data-pretest-view'); preTestView = v; renderResultsBody(body, allRows); var el = body.querySelector('[data-pretest-view="' + v + '"]'); if(el) el.focus(); };
   });
   body.querySelectorAll('[data-sort-key]').forEach(function(th){
     th.onclick = function(){
