@@ -77,6 +77,8 @@ main{flex:1;width:100%;}
 .sq-text label:has(input:checked){background:none;}
 .sq-text textarea{font-family:inherit;font-size:.95rem;border-color:var(--control-border);}
 .sq-optional{font-weight:400;color:var(--ink-dim);font-size:.88rem;}
+.steps{margin:0 0 16px;padding-left:1.3em;color:var(--ink);}
+.steps li{margin-bottom:8px;padding-left:4px;}
 .setup-grid > .card + .card{margin-top:0;} /* cards inside the two-column Setup grid sit side by side, not stacked — undo the generic rule above so their tops line up */
 .drawer summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .drawer summary::-webkit-details-marker{display:none;}
@@ -121,11 +123,11 @@ textarea{resize:vertical;min-height:80px;font-family:"IBM Plex Mono";font-size:.
 .node-btn:hover{border-color:var(--accent);background:var(--accent-soft);}
 .node-btn.selected{border-color:var(--accent-strong);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent-strong) inset;}
 .node-btn .chev{color:var(--ink-faint);font-family:"IBM Plex Mono";font-size:1.5rem;line-height:1;flex:none;}
-.confirm-box{border-top:1px dashed var(--border);padding-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
-.leaf-note{font-size:.82rem;color:var(--ink-dim);}
-.nav-links{display:flex;gap:16px;margin-bottom:14px;font-size:.82rem;}
-.nav-links button{background:none;border:none;color:var(--ink-dim);cursor:pointer;font-weight:600;padding:4px 2px;min-height:28px;font-size:inherit;font-family:inherit;}
-.nav-links button:hover{color:var(--accent-strong);}
+.confirm-box{border-top:1px dashed var(--border);padding-top:16px;display:flex;justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap;}
+.nav-links{display:flex;gap:10px;margin-bottom:12px;}
+.back-btn{border-color:var(--control-border);min-height:44px;padding:10px 18px;font-size:.92rem;}
+.back-btn:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent);}
+.back-btn:disabled{opacity:.4;cursor:default;}
 
 /* results-of-one summary */
 .score-hero{display:flex;gap:24px;align-items:center;margin-bottom:6px;flex-wrap:wrap;}
@@ -561,7 +563,7 @@ function renderIntro(root){
         '<ul style="margin:0 0 16px 1.1em;padding:0;color:var(--ink-dim)">' +
           '<li style="margin-bottom:6px">You\'ll get ' + plural(n, 'short task', 'short tasks') + '. Each one asks you to find something on a website, shown as a list of menu options.</li>' +
           '<li style="margin-bottom:6px">Choose options to move through the menu until you reach the page where you think you\'d find the answer. Select that page, then choose “I\'d find my answer here.”</li>' +
-          '<li style="margin-bottom:6px">If you take a wrong turn, use <strong>Back</strong> or <strong>Start over</strong> above the list to try a different path.</li>' +
+          '<li style="margin-bottom:6px">If you take a wrong turn, use the <strong>Back</strong> button above the list to try a different path.</li>' +
           '<li>You can use a mouse, touch, or keyboard (Tab to move, Enter to choose). There\'s no time limit.</li>' +
         '</ul>' +
         '<p style="margin-bottom:10px">This is not a test of your ability, there are no right or wrong answers.</p>' +
@@ -607,14 +609,36 @@ function askQualifying(root){
 }
 function askAbout(root){
   var qs = questionsIn('about');
-  if(!qs.length) return nextTask();
+  if(!qs.length) return questionsIn('qualify').length ? renderTasksIntro(root) : nextTask();
   renderQuestionPage(root, qs, {
     eyebrow: 'About you', heading: 'Tell us a little about yourself',
     hint: 'This helps us understand the results. Please answer every question unless it says optional.', title: 'About you'
   }, function(answers){
     testSession.screener = testSession.screener.concat(answers);
-    nextTask();
+    renderTasksIntro(root);
   });
+}
+
+/* A pause between the questions and the first task, so the switch from a form to
+   the menu isn't abrupt. Shown only when questions came before the tasks. */
+function renderTasksIntro(root){
+  var s = STATE.study, n = s.tasks.length;
+  document.title = 'Now for the tasks \u2013 ' + s.title;
+  root.innerHTML =
+    '<div class="wrap"><div class="card">' +
+      '<span class="eyebrow">Thanks, that\'s the questions done</span>' +
+      '<h1 style="font-size:1.6rem" id="tasks-intro-heading" tabindex="-1">Now for the tasks</h1>' +
+      '<p>You\'ll get ' + plural(n, 'short task', 'short tasks') + '. Each one asks you to find something on a website, shown as a simple list of menu options.</p>' +
+      '<ol class="steps">' +
+        '<li>Choose options to move through the menu until you reach the page where you\'d expect to find the answer.</li>' +
+        '<li>Select that page, then choose <strong>I\'d find my answer here</strong>.</li>' +
+        '<li>Took a wrong turn? Use the <strong>Back</strong> button above the list.</li>' +
+      '</ol>' +
+      '<p style="margin-bottom:18px">There\'s no time limit and no wrong answer. We\'re testing the menu, not you.</p>' +
+      '<button type="button" class="btn btn-primary" id="tasks-start-btn">Start task 1 <span aria-hidden="true">→</span></button>' +
+    '</div></div>';
+  focusEl(document.getElementById('tasks-intro-heading'));
+  document.getElementById('tasks-start-btn').onclick = function(){ nextTask(); };
 }
 function askAfter(root){
   var qs = questionsIn('after');
@@ -734,23 +758,18 @@ function renderTaskScreen(opts){
     return '<li><button type="button" class="node-btn'+(isSelected?' selected':'')+'" data-select="'+c.id+'" data-node="'+c.id+'" aria-pressed="'+(isSelected?'true':'false')+'"><span>'+esc(c.label)+'</span>'+(isSelected?'<span class="chev" aria-hidden="true" style="color:var(--accent-strong)">✓</span>':'')+'</button></li>';
   }).join('') : '';
 
-  var leafNote = atRoot
-    ? 'Choose a category above to begin exploring.'
-    : (selectedId ? 'Ready to submit that as your answer?' : 'Select a page above, then confirm it as your answer.');
-
   root.innerHTML =
     '<div class="wrap">' +
       '<div class="progress" aria-hidden="true">' + dots + '</div>' +
       '<h1 class="task-heading" id="task-heading" tabindex="-1"><span class="task-label">' + taskOf + '</span><span class="task-text">' + esc(t.text) + '</span></h1>' +
       '<div class="nav-links">' +
-        (atRoot ? '' : '<button type="button" id="back-btn"><span aria-hidden="true">← </span>Back</button>') +
-        (atRoot ? '' : '<button type="button" id="restart-btn">Start over</button>') +
+        // Always shown so the layout doesn't jump; there's nothing to go back to at the top level.
+        '<button type="button" class="btn back-btn" id="back-btn"' + (atRoot ? ' disabled' : '') + '><span aria-hidden="true">← </span>Back</button>' +
       '</div>' +
       '<p class="crumbs"><span class="sr-only">You are in: </span>' + crumbHtml + '</p>' +
       (kids.length ? '<ul class="node-list" aria-label="Options in ' + esc(node.label) + '">'+kidsHtml+'</ul>' : '<p style="font-style:italic">There\'s nothing more under here — use Back to try a different path.</p>') +
       '<div class="confirm-box">' +
-        '<span class="leaf-note" id="leaf-note">' + leafNote + '</span>' +
-        '<button type="button" class="btn btn-primary" id="confirm-btn" aria-describedby="leaf-note" aria-disabled="' + (selectedId?'false':'true') + '"><span aria-hidden="true">✓ </span>I\'d find my answer here</button>' +
+        '<button type="button" class="btn btn-primary" id="confirm-btn" aria-disabled=""' + (selectedId?'false':'true') + '"><span aria-hidden="true">✓ </span>I\'d find my answer here</button>' +
       '</div>' +
     '</div>';
 
@@ -760,7 +779,7 @@ function renderTaskScreen(opts){
   if(opts.focus === 'heading') target = document.getElementById('task-heading');
   else if(opts.focus && opts.focus.id) target = root.querySelector('[data-node="'+opts.focus.id+'"]');
   else if(opts.focus === 'first') target = firstOpt;
-  if(opts.focus && !target) target = firstOpt || document.getElementById('back-btn') || document.getElementById('task-heading');
+  if(opts.focus && !target) target = firstOpt || (atRoot ? null : document.getElementById('back-btn')) || document.getElementById('task-heading');
   focusEl(target);
 
   root.querySelectorAll('[data-nav]').forEach(function(b){
@@ -787,22 +806,13 @@ function renderTaskScreen(opts){
     };
   });
   var backBtn = document.getElementById('back-btn');
-  if(backBtn) backBtn.onclick = function(){
+  if(backBtn && !atRoot) backBtn.onclick = function(){
     var leaving = testSession.path.pop();
     testSession.backtracks++;
     testSession.selectedLeafId = null;
     testSession.clickLog.push({ id: testSession.path[testSession.path.length-1], action: 'back' });
     announce('Back to ' + nodeLabel(s.tree, testSession.path[testSession.path.length-1]) + '.');
     renderTaskScreen({ focus: { id: leaving } }); // land on the section you just left
-  };
-  var restartBtn = document.getElementById('restart-btn');
-  if(restartBtn) restartBtn.onclick = function(){
-    testSession.backtracks++;
-    testSession.path = [s.tree.id];
-    testSession.selectedLeafId = null;
-    testSession.clickLog.push({ id: s.tree.id, action: 'restart' });
-    announce('Started over at ' + s.tree.label + '.');
-    renderTaskScreen({ focus: 'first' });
   };
   var confirmBtn = document.getElementById('confirm-btn');
   if(confirmBtn) confirmBtn.onclick = function(){
@@ -1224,7 +1234,7 @@ function taskBreakdownHtml(row){
       '</div>' +
       ciBarHtml('Success', c.succPct, succCI, 'var(--success)') +
       ciBarHtml('Directness', c.directPct, dirCI, 'var(--direct-c)') +
-      '<div class="breakdown-foot">Direct = got there without clicking Back or Start over. Indirect = backtracked at least once along the way, right or wrong answer either way. Whiskers show a 95% confidence range for this sample size.</div>' +
+      '<div class="breakdown-foot">Direct = got there without clicking Back. Indirect = backtracked at least once along the way, right or wrong answer either way. Whiskers show a 95% confidence range for this sample size.</div>' +
     '</div>'
   );
 }
