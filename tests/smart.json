@@ -254,21 +254,6 @@
       ]
     },
     {
-      "id": "recWZtsDZncfJMfsJ",
-      "text": "How often do you visit the SMART website (smartbus.org)?",
-      "type": "one",
-      "section": "qualify",
-      "options": [
-        "Weekly or more",
-        "About once a month",
-        "A few times a year",
-        "Rarely or never"
-      ],
-      "screenOut": [
-        "Weekly or more"
-      ]
-    },
-    {
       "id": "recJK3gyZurJxTvnw",
       "text": "How often do you ride SMART buses?",
       "type": "one",
@@ -295,6 +280,19 @@
         "ADA paratransit",
         "Park and Ride",
         "I haven't used any SMART services"
+      ],
+      "screenOut": []
+    },
+    {
+      "id": "recWZtsDZncfJMfsJ",
+      "text": "How often do you visit the SMART website (smartbus.org)?",
+      "type": "one",
+      "section": "about",
+      "options": [
+        "Weekly or more",
+        "About once a month",
+        "A few times a year",
+        "Rarely or never"
       ],
       "screenOut": []
     },
